@@ -1,0 +1,903 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Super Duper Live Code Editor</title>
+
+    <!-- Google Fonts for a nicer look -->
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;700&family=Roboto:wght@300;400;700&display=swap" rel="stylesheet">
+
+    <!-- CodeMirror CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.css">
+    <!-- CodeMirror Themes (Dracula for dark, Eclipse for light) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/theme/dracula.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/theme/eclipse.min.css">
+    <!-- CodeMirror Addons for better experience (foldGutter) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/addon/fold/foldgutter.min.css">
+
+    <style>
+        /* CSS Variables for theming */
+        :root {
+            /* Light Mode Defaults */
+            --bg-color-light: #fdfdfd;
+            --text-color-light: #333;
+            --header-bg-light: #ffffff;
+            --button-bg-light: #007bff;
+            --button-text-light: #fff;
+            --border-color-light: #e0e0e0;
+            --editor-bg-light: #ffffff;
+            --resizer-bg-light: #cfd8dc;
+            --resizer-hover-light: #90a4ae;
+            --pane-header-text-light: #555;
+            --pane-control-hover-light: #0056b3;
+            --shadow-light: rgba(0, 0, 0, 0.1);
+            --header-shadow-light: rgba(0, 0, 0, 0.08);
+            --active-control-bg-light: rgba(0, 123, 255, 0.1);
+            --context-menu-bg-light: rgba(255, 255, 255, 0.9);
+            --context-menu-border-light: #ccc;
+            --context-item-hover-bg-light: #e0e0e0;
+            --context-item-text-light: #333;
+            --scrollbar-track-main-light: #f1f1f1;
+            --scrollbar-thumb-main-light: #888;
+            --scrollbar-thumb-hover-main-light: #555;
+            --toggle-icon-color-light: #f39c12; /* Sun color */
+        }
+
+        /* Dark Mode */
+        [data-theme="dark"] {
+            --bg-color: #1e1e1e;
+            --text-color: #d4d4d4;
+            --header-bg: #2d2d2d;
+            --button-bg: #61afef;
+            --button-text: #fff;
+            --border-color: #3e4451;
+            --editor-bg: #1e1e1e;
+            --resizer-bg: #3e4451;
+            --resizer-hover: #61afef;
+            --pane-header-text: #abb2bf;
+            --pane-control-hover: #ffffff;
+            --shadow: rgba(0, 0, 0, 0.4);
+            --header-shadow: rgba(0, 0, 0, 0.2);
+            --active-control-bg: rgba(97, 175, 239, 0.1);
+            --context-menu-bg: rgba(45, 45, 45, 0.9);
+            --context-menu-border: #3e4451;
+            --context-item-hover-bg: #3a3a3a;
+            --context-item-text: #abb2bf;
+            --scrollbar-track-main: #333;
+            --scrollbar-thumb-main: #666;
+            --scrollbar-thumb-hover-main: #888;
+            --toggle-icon-color-dark: #f1c40f; /* Moon color */
+        }
+
+        /* Light Mode (uses light defaults) */
+        [data-theme="light"] {
+            --bg-color: var(--bg-color-light);
+            --text-color: var(--text-color-light);
+            --header-bg: var(--header-bg-light);
+            --button-bg: var(--button-bg-light);
+            --button-text: var(--button-text-light);
+            --border-color: var(--border-color-light);
+            --editor-bg: var(--editor-bg-light);
+            --resizer-bg: var(--resizer-bg-light);
+            --resizer-hover: var(--resizer-hover-light);
+            --pane-header-text: var(--pane-header-text-light);
+            --pane-control-hover: var(--pane-control-hover-light);
+            --shadow: var(--shadow-light);
+            --header-shadow: var(--header-shadow-light);
+            --active-control-bg: var(--active-control-bg-light);
+            --context-menu-bg: var(--context-menu-bg-light);
+            --context-menu-border: var(--context-menu-border-light);
+            --context-item-hover-bg: var(--context-item-hover-bg-light);
+            --context-item-text: var(--context-item-text-light);
+            --scrollbar-track-main: var(--scrollbar-track-main-light);
+            --scrollbar-thumb-main: var(--scrollbar-thumb-main-light);
+            --scrollbar-thumb-hover-main: var(--scrollbar-thumb-hover-main-light);
+        }
+
+        /* Base Styles */
+        body {
+            margin: 0;
+            font-family: 'Roboto', sans-serif;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            transition: background-color 0.4s ease, color 0.4s ease;
+        }
+
+        /* Custom Scrollbars for the main document (CodeMirror uses its own for editor area) */
+        ::-webkit-scrollbar {
+            width: 10px;
+            height: 10px;
+        }
+        ::-webkit-scrollbar-track {
+            background: var(--scrollbar-track-main);
+            border-radius: 5px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: var(--scrollbar-thumb-main);
+            border-radius: 5px;
+            transition: background-color 0.3s ease;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--scrollbar-thumb-hover-main);
+        }
+
+        /* Header */
+        header {
+            background-color: var(--header-bg);
+            padding: 10px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 3px 10px var(--header-shadow);
+            transition: background-color 0.4s ease, color 0.4s ease, box-shadow 0.4s ease;
+            flex-shrink: 0;
+            z-index: 2;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 1.8em;
+            color: var(--text-color);
+            letter-spacing: 0.8px;
+            font-weight: 700;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+            animation: fadeInDown 0.8s ease-out;
+        }
+
+        @keyframes fadeInDown {
+            0% { opacity: 0; transform: translateY(-20px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Controls (Toggle Button) */
+        .controls {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .toggle-button {
+            background-color: var(--button-bg);
+            color: var(--button-text);
+            border: none;
+            padding: 10px 20px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 0.95em;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+            transition: background-color 0.3s ease, transform 0.2s ease, box-shadow 0.3s ease;
+            box-shadow: 0 4px 8px var(--shadow);
+            outline: none;
+            display: flex; /* For icon and text alignment */
+            align-items: center;
+            gap: 8px;
+        }
+
+        .toggle-button .icon {
+            font-size: 1.5em; /* Larger icon */
+            line-height: 1;
+            transition: transform 0.3s ease, color 0.3s ease;
+        }
+        [data-theme="dark"] .toggle-button .icon {
+            color: var(--toggle-icon-color-dark);
+            transform: rotate(20deg); /* Slight rotation for moon */
+        }
+        [data-theme="light"] .toggle-button .icon {
+            color: var(--toggle-icon-color-light);
+            transform: rotate(0deg);
+        }
+
+
+        .toggle-button:hover {
+            opacity: 0.95;
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 6px 12px var(--shadow);
+        }
+        .toggle-button:active {
+            transform: translateY(0) scale(0.98);
+            box-shadow: 0 2px 4px var(--shadow);
+        }
+
+        /* Main Container for Split Screen */
+        .container {
+            display: flex;
+            flex-grow: 1;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Editor and Preview Panes */
+        .editor-pane, .preview-pane {
+            flex-basis: 50%;
+            display: flex;
+            flex-direction: column;
+            border: 1px solid var(--border-color);
+            transition: flex-basis 0.4s ease, transform 0.4s ease, border-color 0.4s ease, box-shadow 0.4s ease, opacity 0.4s ease;
+            position: relative;
+            min-width: 0;
+            box-shadow: 0 2px 8px var(--shadow);
+            border-radius: 8px;
+            overflow: hidden;
+            margin: 8px;
+        }
+        
+        /* Full Size Toggle */
+        .editor-pane.full-size, .preview-pane.full-size {
+            flex-basis: 100% !important;
+            z-index: 100;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            border-radius: 0;
+            box-shadow: none;
+            transform: scale(1);
+            opacity: 1;
+        }
+
+        .editor-pane.hidden, .preview-pane.hidden {
+            flex-basis: 0% !important;
+            overflow: hidden;
+            border: none;
+            margin: 0;
+            transform: scale(0.9);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* Pane Header (for title and controls) */
+        .pane-header {
+            background-color: var(--header-bg);
+            padding: 10px 15px;
+            font-weight: bold;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: var(--pane-header-text);
+            transition: background-color 0.4s ease, color 0.4s ease, border-color 0.4s ease;
+            flex-shrink: 0;
+            font-size: 1.1em;
+            letter-spacing: 0.3px;
+        }
+        
+        .pane-header .pane-controls {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .pane-header .pane-controls button {
+            background: none;
+            border: none;
+            color: var(--pane-header-text);
+            cursor: pointer;
+            font-size: 1.2em;
+            padding: 5px 8px;
+            border-radius: 5px;
+            transition: color 0.2s ease, transform 0.2s ease, background-color 0.2s ease;
+            line-height: 1;
+            outline: none;
+        }
+        
+        .pane-header .pane-controls button:hover {
+            color: var(--pane-control-hover);
+            transform: translateY(-1px) scale(1.1);
+            background-color: var(--active-control-bg);
+        }
+        .pane-header .pane-controls button:active {
+            transform: translateY(0) scale(1);
+        }
+
+        /* CodeMirror Editor Styling */
+        .CodeMirror {
+            flex-grow: 1;
+            height: auto;
+            font-family: 'Fira Code', monospace;
+            font-size: 1.05em;
+            line-height: 1.5;
+            border-top: none;
+            background-color: var(--editor-bg);
+            transition: background-color 0.4s ease;
+        }
+
+        /* CodeMirror Scrollbar customization */
+        .CodeMirror-vscrollbar, .CodeMirror-hscrollbar {
+            background-color: transparent !important;
+        }
+        .CodeMirror-vscrollbar div, .CodeMirror-hscrollbar div {
+            background-color: var(--scrollbar-thumb-main) !important;
+            border-radius: 5px;
+            transition: background-color 0.2s ease;
+        }
+        .CodeMirror-vscrollbar div:hover, .CodeMirror-hscrollbar div:hover {
+            background-color: var(--scrollbar-thumb-hover-main) !important;
+        }
+
+        /* Live Preview Iframe */
+        iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            /* Crucial: Ensure the iframe itself is transparent to show its content's background */
+            background-color: transparent; 
+            transition: none; /* No transition on iframe's own background-color */
+            overflow: auto;
+        }
+
+        /* Resizer Bar */
+        .resizer {
+            width: 8px;
+            cursor: ew-resize;
+            background-color: var(--resizer-bg);
+            transition: background-color 0.3s ease, box-shadow 0.3s ease, transform 0.3s ease;
+            z-index: 1;
+            flex-shrink: 0;
+            margin: 8px 0;
+            border-radius: 4px;
+        }
+
+        .resizer:hover {
+            background-color: var(--resizer-hover);
+            box-shadow: 0 0 12px var(--resizer-hover);
+            transform: scaleX(1.5);
+        }
+        .resizer.active {
+            background-color: var(--resizer-hover);
+            box-shadow: 0 0 15px var(--resizer-hover);
+            transform: scaleX(1.8);
+        }
+
+        /* Custom Context Menu */
+        #customContextMenu {
+            position: absolute;
+            background: var(--context-menu-bg);
+            border: 1px solid var(--context-menu-border);
+            border-radius: 8px;
+            padding: 5px 0;
+            box-shadow: 0 4px 15px var(--shadow);
+            z-index: 200;
+            opacity: 0;
+            visibility: hidden;
+            backdrop-filter: blur(10px);
+            transition: opacity 0.2s ease, visibility 0.2s ease, backdrop-filter 0.2s ease, transform 0.2s ease;
+            transform: scale(0.95);
+            min-width: 150px;
+            overflow: hidden;
+        }
+        #customContextMenu.visible {
+            opacity: 1;
+            visibility: visible;
+            backdrop-filter: blur(0px);
+            transform: scale(1);
+            transition-delay: 0s;
+        }
+
+        .context-menu-item {
+            padding: 10px 15px;
+            cursor: pointer;
+            color: var(--context-item-text);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transition: background-color 0.2s ease, color 0.2s ease, transform 0.1s ease;
+            font-size: 0.95em;
+        }
+        .context-menu-item:hover {
+            background-color: var(--context-item-hover-bg);
+            color: var(--pane-control-hover);
+            transform: translateX(3px);
+        }
+        .context-menu-item span.icon {
+            font-size: 1.1em;
+            line-height: 1;
+            width: 20px;
+            text-align: center;
+        }
+
+        /* Responsive Layout for smaller screens */
+        @media (max-width: 768px) {
+            header {
+                flex-direction: column;
+                padding: 15px 10px;
+                gap: 10px;
+            }
+            header h1 {
+                font-size: 1.5em;
+            }
+            .controls {
+                width: 100%;
+                justify-content: center;
+            }
+
+            .container {
+                flex-direction: column;
+            }
+
+            .editor-pane, .preview-pane {
+                flex-basis: 100%;
+                min-height: 45%;
+                margin: 5px;
+            }
+
+            .resizer {
+                width: auto;
+                height: 8px;
+                cursor: ns-resize;
+                margin: 5px 8px;
+                transform: none;
+            }
+            .resizer:hover {
+                transform: scaleY(1.5);
+            }
+            .resizer.active {
+                transform: scaleY(1.8);
+            }
+
+            .editor-pane.full-size, .preview-pane.full-size {
+                height: 100%;
+            }
+            
+            .pane-header .pane-controls {
+                gap: 5px;
+            }
+            .pane-header .pane-controls button {
+                font-size: 1.1em;
+                padding: 4px 6px;
+            }
+        }
+    </style>
+</head>
+<body data-theme="light"> <!-- CHANGED: Set to light mode by default -->
+    <header>
+        <h1>CodePlay</h1>
+        <div class="controls">
+            <button class="toggle-button" id="themeToggle">
+                <span class="icon" id="themeIcon">☀️</span> <span id="themeText">Toggle Dark</span>
+            </button>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="editor-pane" id="editorPane">
+            <div class="pane-header">
+                <span>HTML, CSS, JS Editor</span>
+                <div class="pane-controls">
+                    <button id="editorFullSize" title="Toggle Full Size">⛶</button>
+                </div>
+            </div>
+            <textarea id="codeEditorContent"></textarea>
+        </div>
+
+        <div class="resizer" id="resizer"></div>
+
+        <div class="preview-pane" id="previewPane">
+            <div class="pane-header">
+                <span>Live Preview</span>
+                <div class="pane-controls">
+                    <button id="editorUndo" title="Undo Code Change">⏮</button>
+                    <button id="editorRedo" title="Redo Code Change">⏭</button>
+                    <button id="previewReload" title="Reload Preview">↻</button>
+                    <button id="previewFullSize" title="Toggle Full Size">⛶</button>
+                </div>
+            </div>
+            <iframe id="livePreview"></iframe>
+        </div>
+    </div>
+
+    <!-- Custom Right-Click Context Menu -->
+    <div id="customContextMenu">
+        <div class="context-menu-item" id="contextSelectAll">
+            <span class="icon">▤</span> Select All
+        </div>
+        <div class="context-menu-item" id="contextCopy">
+            <span class="icon">⎘</span> Copy
+        </div>
+        <div class="context-menu-item" id="contextPaste">
+            <span class="icon">⎗</span> Paste
+        </div>
+        <div class="context-menu-item" id="contextUndo">
+            <span class="icon">↩</span> Undo
+        </div>
+        <div class="context-menu-item" id="contextRedo">
+            <span class="icon">↪</span> Redo
+        </div>
+    </div>
+
+    <!-- CodeMirror JS Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/codemirror.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/xml/xml.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/javascript/javascript.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/css/css.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/mode/htmlmixed/htmlmixed.min.js"></script>
+    <!-- CodeMirror Addons -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/addon/fold/foldcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/addon/fold/foldgutter.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/addon/fold/xml-fold.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/addon/edit/closebrackets.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/addon/edit/closetag.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.2/addon/edit/matchbrackets.min.js"></script>
+
+    <script>
+        // Initial example code: simple "Hello World" with explicit white background
+        const initialCode = `<!DOCTYPE html>
+<html>
+<head>
+    <title>Hello World Preview</title>
+    <style>
+        /* This CSS is part of your code in the editor and will determine the preview's look */
+        body {
+            font-family: sans-serif;
+            margin: 20px;
+            background-color: #ffffff; /* Explicitly white background */
+            color: #333333; /* Explicitly dark text color */
+            line-height: 1.6;
+        }
+        h1 {
+            color: #007bff;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+        }
+        p {
+            margin-bottom: 10px;
+        }
+        a {
+            color: #007bff;
+            text-decoration: none;
+        }
+        a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <h1>Hello World!</h1>
+    <p>This is your live preview. It shows exactly what you write here.</p>
+    <p>
+        Here's a link to an external site: 
+        <a href="https://manthank.netlify.app">My Portfolio</a>
+    </p>
+    <p>
+        This link will open in a new tab because of the injected <code>&lt;base target="_blank"&gt;</code>.
+    </p>
+    <button onclick="alert('Hello from the preview!');">Click me</button>
+</body>
+</html>`;
+
+        const codeEditorContent = document.getElementById('codeEditorContent');
+        const livePreview = document.getElementById('livePreview');
+        const themeToggle = document.getElementById('themeToggle');
+        const themeIcon = document.getElementById('themeIcon');
+        const themeText = document.getElementById('themeText');
+        const body = document.body;
+        const editorPane = document.getElementById('editorPane');
+        const previewPane = document.getElementById('previewPane');
+        const resizer = document.getElementById('resizer');
+        const editorFullSizeBtn = document.getElementById('editorFullSize');
+        const previewFullSizeBtn = document.getElementById('previewFullSize');
+        const previewReloadBtn = document.getElementById('previewReload');
+        const editorUndoBtn = document.getElementById('editorUndo');
+        const editorRedoBtn = document.getElementById('editorRedo');
+        const container = document.querySelector('.container');
+
+        // Custom Context Menu Elements
+        const customContextMenu = document.getElementById('customContextMenu');
+        const contextSelectAll = document.getElementById('contextSelectAll');
+        const contextCopy = document.getElementById('contextCopy');
+        const contextPaste = document.getElementById('contextPaste');
+        const contextUndo = document.getElementById('contextUndo');
+        const contextRedo = document.getElementById('contextRedo');
+
+        // Initialize CodeMirror editor
+        const editor = CodeMirror.fromTextArea(codeEditorContent, {
+            mode: 'htmlmixed',
+            lineNumbers: true,
+            theme: 'eclipse', // CHANGED: Set to light theme by default
+            indentUnit: 4,
+            tabSize: 4,
+            indentWithTabs: false,
+            autoCloseTags: true,
+            autoCloseBrackets: true,
+            matchBrackets: true,
+            lineWrapping: true,
+            foldGutter: true,
+            gutters: ["CodeMirror-linenumbers", "CodeMirror-foldgutter"],
+            historyEventDelay: 500 // Group small changes for undo/redo
+        });
+
+        // Set initial code in the editor
+        editor.setValue(initialCode);
+
+        // Function to update the live preview iframe
+        function updatePreview() {
+            const code = editor.getValue();
+            const previewDocument = livePreview.contentWindow.document;
+
+            // Extract user's head and body content carefully
+            let userHeadContent = '';
+            let userBodyContent = code; 
+
+            const headMatch = code.match(/<head>(.*?)<\/head>/is);
+            if (headMatch && headMatch[1]) {
+                userHeadContent = headMatch[1];
+            }
+
+            const bodyMatch = code.match(/<body>(.*?)<\/body>/is);
+            if (bodyMatch && bodyMatch[1]) {
+                userBodyContent = bodyMatch[1];
+            } else if (!headMatch) {
+                // If no head and no body, assume the whole thing is meant for the body
+                // This is a simplified approach, a full HTML parser would be more robust
+            } else {
+                 // If a head is found but no explicit body, the content outside <head> is implicitly body.
+                 // For now, if no <body> tags, we treat the whole code as body.
+            }
+
+            previewDocument.open();
+            previewDocument.write(`
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <base target="_blank"> <!-- Makes all <a> links open in new tab by default -->
+                    <style>
+                        /* Injected custom scrollbar styles for the iframe content (always light/neutral) */
+                        body::-webkit-scrollbar {
+                            width: 10px;
+                            height: 10px;
+                        }
+                        body::-webkit-scrollbar-track {
+                            background: #f1f1f1; /* Fixed light track for preview */
+                            border-radius: 5px;
+                        }
+                        body::-webkit-scrollbar-thumb {
+                            background: #888; /* Fixed light thumb for preview */
+                            border-radius: 5px;
+                        }
+                        body::-webkit-scrollbar-thumb:hover {
+                            background: #555;
+                        }
+                    </style>
+                    ${userHeadContent}
+                </head>
+                <body>
+                    ${userBodyContent}
+                </body>
+                </html>
+            `);
+            previewDocument.close();
+        }
+
+        // Auto-update on every change in the CodeMirror editor
+        editor.on('change', updatePreview);
+
+        // Initial preview update when the page loads
+        updatePreview();
+
+        // Update theme toggle button text and icon
+        function updateThemeToggleButton() {
+            if (body.dataset.theme === 'dark') {
+                themeIcon.textContent = '🌙';
+                themeText.textContent = 'Toggle Light';
+            } else {
+                themeIcon.textContent = '☀️';
+                themeText.textContent = 'Toggle Dark';
+            }
+        }
+
+        // Dark/Light Mode Toggle Logic
+        function toggleTheme() {
+            if (body.dataset.theme === 'dark') {
+                body.dataset.theme = 'light';
+                editor.setOption('theme', 'eclipse'); // Switch CodeMirror to a light theme
+            } else {
+                body.dataset.theme = 'dark';
+                editor.setOption('theme', 'dracula'); // Switch CodeMirror to a dark theme
+            }
+            updateThemeToggleButton();
+            // No need to call updatePreview here for theme changes, as the preview's
+            // appearance is now solely dictated by the user's code.
+        }
+        themeToggle.addEventListener('click', toggleTheme);
+        updateThemeToggleButton(); // Set initial button state
+
+        // Reload Preview Button
+        previewReloadBtn.addEventListener('click', () => {
+            updatePreview();
+            previewReloadBtn.style.transform = 'rotate(360deg)';
+            previewReloadBtn.style.transition = 'transform 0.5s ease-out';
+            setTimeout(() => {
+                previewReloadBtn.style.transform = 'rotate(0deg)';
+                previewReloadBtn.style.transition = 'none';
+            }, 500);
+        });
+
+        // Undo/Redo for CodeMirror editor history
+        editorUndoBtn.addEventListener('click', () => {
+            editor.undo();
+        });
+        editorRedoBtn.addEventListener('click', () => {
+            editor.redo();
+        });
+
+        // Split-screen Resizing Logic
+        let isResizing = false;
+        let initialPos;
+        let initialEditorSize;
+        let containerSize;
+        let isVerticalResize = false;
+
+        function checkOrientation() {
+            isVerticalResize = window.innerWidth <= 768; // Based on CSS media query breakpoint
+        }
+        checkOrientation();
+        window.addEventListener('resize', checkOrientation);
+
+        resizer.addEventListener('mousedown', (e) => {
+            isResizing = true;
+            resizer.classList.add('active');
+            if (isVerticalResize) {
+                initialPos = e.clientY;
+                initialEditorSize = editorPane.offsetHeight;
+                containerSize = container.offsetHeight;
+                document.body.style.cursor = 'ns-resize';
+            } else {
+                initialPos = e.clientX;
+                initialEditorSize = editorPane.offsetWidth;
+                containerSize = container.offsetWidth;
+                document.body.style.cursor = 'ew-resize';
+            }
+            document.documentElement.style.userSelect = 'none';
+            document.documentElement.style.pointerEvents = 'none';
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (!isResizing) return;
+
+            let delta;
+            if (isVerticalResize) {
+                delta = e.clientY - initialPos;
+            } else {
+                delta = e.clientX - initialPos;
+            }
+
+            let newEditorSize = initialEditorSize + delta;
+            
+            const totalPaneMargin = 16;
+            const resizerThickness = 8;
+            const availableSize = containerSize - totalPaneMargin - resizerThickness;
+
+            const minSizePercent = 20;
+            const minSizePx = availableSize * (minSizePercent / 100);
+
+            let editorFlexBasis;
+            if (newEditorSize < minSizePx) {
+                editorFlexBasis = (minSizePx / availableSize) * 100;
+            } else if (newEditorSize > availableSize - minSizePx) {
+                editorFlexBasis = ((availableSize - minSizePx) / availableSize) * 100;
+            } else {
+                editorFlexBasis = (newEditorSize / availableSize) * 100;
+            }
+            
+            editorPane.style.flexBasis = editorFlexBasis + '%';
+            previewPane.style.flexBasis = (100 - editorFlexBasis) + '%';
+            
+            editor.refresh();
+        });
+
+        document.addEventListener('mouseup', () => {
+            isResizing = false;
+            resizer.classList.remove('active');
+            document.body.style.cursor = 'default';
+            document.documentElement.style.userSelect = 'auto';
+            document.documentElement.style.pointerEvents = 'auto';
+        });
+
+        // Full-size Toggle for Editor and Preview Panes
+        let currentFullSizePane = null;
+
+        function toggleFullSize(paneId) {
+            if (currentFullSizePane === paneId) {
+                editorPane.classList.remove('full-size', 'hidden');
+                previewPane.classList.remove('full-size', 'hidden');
+                resizer.style.display = 'block';
+                currentFullSizePane = null;
+            } else {
+                resizer.style.display = 'none';
+                if (paneId === 'editor') {
+                    editorPane.classList.add('full-size');
+                    editorPane.classList.remove('hidden');
+                    previewPane.classList.add('hidden');
+                } else { // paneId === 'preview'
+                    previewPane.classList.add('full-size');
+                    previewPane.classList.remove('hidden');
+                    editorPane.classList.add('hidden');
+                }
+                currentFullSizePane = paneId;
+            }
+            editor.refresh();
+        }
+
+        editorFullSizeBtn.addEventListener('click', () => toggleFullSize('editor'));
+        previewFullSizeBtn.addEventListener('click', () => toggleFullSize('preview'));
+
+        // Ensure CodeMirror refreshes when the window itself is resized
+        window.addEventListener('resize', () => {
+            editor.refresh();
+            if (currentFullSizePane) {
+                const tempPaneId = currentFullSizePane;
+                currentFullSizePane = null;
+                toggleFullSize(tempPaneId);
+            }
+        });
+
+        // Custom Context Menu Logic
+        editorPane.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            showContextMenu(e.clientX, e.clientY);
+        });
+
+        function showContextMenu(x, y) {
+            customContextMenu.style.left = `${x}px`;
+            customContextMenu.style.top = `${y}px`;
+            customContextMenu.classList.add('visible');
+        }
+
+        function hideContextMenu() {
+            customContextMenu.classList.remove('visible');
+        }
+
+        document.addEventListener('click', (e) => {
+            if (!customContextMenu.contains(e.target)) {
+                hideContextMenu();
+            }
+        });
+
+        // Context Menu Item Actions
+        contextSelectAll.addEventListener('click', () => {
+            editor.execCommand('selectAll');
+            hideContextMenu();
+        });
+
+        contextCopy.addEventListener('click', () => {
+            editor.focus();
+            try {
+                const selectedText = editor.getSelection();
+                navigator.clipboard.writeText(selectedText); // Modern API
+            } catch (err) {
+                console.warn('Copy command failed, likely due to browser security restrictions or no selection.', err);
+                alert('Copy failed. Please use Ctrl+C (or Cmd+C) to copy.');
+            }
+            hideContextMenu();
+        });
+
+        contextPaste.addEventListener('click', async () => {
+            editor.focus();
+            try {
+                const text = await navigator.clipboard.readText(); // Modern API
+                editor.replaceSelection(text);
+            } catch (err) {
+                console.warn('Paste command failed, likely due to browser security restrictions or no clipboard access.', err);
+                alert('Paste failed. Please use Ctrl+V (or Cmd+V) to paste.');
+            }
+            hideContextMenu();
+        });
+
+        contextUndo.addEventListener('click', () => {
+            editor.undo();
+            hideContextMenu();
+        });
+
+        contextRedo.addEventListener('click', () => {
+            editor.redo();
+            hideContextMenu();
+        });
+    </script>
+</body>
+</html>
